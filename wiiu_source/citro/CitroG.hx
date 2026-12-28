@@ -15,7 +15,6 @@ import haxe3ds.services.HID.HIDKey;
 
 /**
  * Wii U implementation of CitroG, backed by G2X-WiiU (SDL2/GX2).
- * Uses PNG+XML atlases flixel-style (no CEA/T3X conversion needed).
  */
 class CitroG {
 	public static inline var WIDTH:Int = 400;

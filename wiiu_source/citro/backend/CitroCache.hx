@@ -3,7 +3,8 @@ package citro.backend;
 import g2x.G2;
 
 /**
- * Wii U cache wrapper. Textures are owned by G2X (G2.caches).
+ * Wii U cache wrapper. Textures are owned by G2X (G2.caches); this keeps the
+ * 3DS API (custom cache map + meta) alive for game code.
  */
 class CitroCache {
 	public var cache:Map<String, Dynamic> = new Map();
@@ -47,6 +48,7 @@ class CitroCache {
 	}
 
 	public function clear():Void {
+		// Keep textures loaded (G2.caches.clear keeps them alive too).
 		cache.clear();
 		meta.clear();
 		G2.caches.clear();

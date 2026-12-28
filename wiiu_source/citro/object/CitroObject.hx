@@ -24,7 +24,7 @@ class CitroVector2D {
 		x = xTo;
 		y = yTo;
 	}
-	public function new() {}
+	public function new() {};
 }
 
 class CitroObject {

@@ -20,7 +20,7 @@ enum abstract BorderStyle(Int) {
 
 /**
  * Wii U text rendering: uses the G2X built-in 8x8 bitmap font, scaled to the
- * 3DS-like 30px line height.
+ * 3DS-like 30px line height (so Psych's text scales keep their proportions).
  */
 class CitroText extends CitroObject {
 	static inline var GLYPH_X:Float = 2.0;

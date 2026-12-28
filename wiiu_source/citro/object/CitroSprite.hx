@@ -7,11 +7,9 @@ import sdl.SDLUtil;
 import g2x.G2;
 import citro.CitroG;
 import citro.backend.CitroColor;
-import g2x.G2Atlas;
 
 /**
  * Wii U sprite backed by SDL2 textures (PNG/JPG) through G2X-WiiU.
- * Supports PNG+XML atlases flixel-style via loadGraphicFromAtlas().
  */
 class CitroSprite extends CitroObject {
 	public var srcX:Float = 0;
@@ -21,19 +19,16 @@ class CitroSprite extends CitroObject {
 	public var useSrcRect:Bool = false;
 	public var frame(default, set):Int = 0;
 	public var totalFrames(default, null):Int = 0;
+	public var antialiasing = false;
 	public var sheetWidth:Float = 0;
 	public var sheetHeight:Float = 0;
 	public var flipX:Bool = false;
 	public var flipY:Bool = false;
 
 	var graphicPath:String = null;
+	var loadFailed:Bool = false;
 	var frameWidth:Float = 0;
 	var frameHeight:Float = 0;
-
-	/** The atlas this sprite uses (null if not an atlas sprite). */
-	public var atlas(default, null):G2Atlas = null;
-	/** Current frame data from the atlas. */
-	public var atlasFrame(default, null):{ x:Float, y:Float, w:Float, h:Float } = null;
 
 	public function new(x:Float = 0, y:Float = 0) {
 		super();
@@ -46,8 +41,6 @@ class CitroSprite extends CitroObject {
 		height = Height;
 		color = Col;
 		graphicPath = null;
-		atlas = null;
-		atlasFrame = null;
 		return this;
 	}
 
@@ -62,50 +55,17 @@ class CitroSprite extends CitroObject {
 		return true;
 	}
 
-	/**
-	 * Loads a PNG+XML atlas flixel-style. No CEA/T3X conversion needed.
-	 *
-	 * @param xmlPath Path to the .xml atlas file
-	 * @param texturePath Path to the .png texture file
-	 * @param firstFrameName Optional specific frame name to use as the initial frame
-	 * @return true on success
-	 */
-	public function loadGraphicFromAtlas(xmlPath:String, texturePath:String, ?firstFrameName:String):Bool {
-		graphicPath = texturePath;
-		final tex = G2.caches.getTexture(texturePath);
-		if (tex == null) {
-			trace("ERROR: Failed to load atlas texture: " + texturePath);
-			return false;
-		}
-		texture = tex;
-
-		atlas = new G2Atlas(xmlPath, xmlPath, texturePath);
-		if (atlas.frames.length == 0) {
-			trace("ERROR: Atlas has no frames: " + xmlPath);
-			return false;
-		}
-
-		SDLUtil.queryTexture(texture);
-		sheetWidth = SDLUtil.textureWidth();
-		sheetHeight = SDLUtil.textureHeight();
-
-		// Pick the first frame (or the named one)
-		var frameName:String = firstFrameName;
-		if (frameName == null || !atlas.frames.exists(frameName)) {
-			frameName = atlas.frames.keys()[0];
-		}
-
-		return setFrameFromAtlas(frameName);
-	}
-
 	public function loadGraphic(file:String, ?frameWidthIn:Float = 0, ?frameHeightIn:Float = 0):Bool {
 		final path = G2.resolveAsset(file);
 		final tex = G2.caches.getTexture(path, false);
 		if (tex == null) {
-			trace("ERROR: Sprite load failed: " + file);
+			trace("ERROR: Sprite load failed: " + file + " (resolved: " + path + ")");
+			graphicPath = null;
+			loadFailed = true;
 			return false;
 		}
 		graphicPath = path;
+		loadFailed = false;
 		SDLUtil.queryTexture(tex);
 		sheetWidth = SDLUtil.textureWidth();
 		sheetHeight = SDLUtil.textureHeight();
@@ -127,28 +87,6 @@ class CitroSprite extends CitroObject {
 			totalFrames = 1;
 		}
 		frame = 0;
-		return true;
-	}
-
-	/**
-	 * Sets the source rect to a named frame from the current atlas.
-	 * @return true if the frame was found and applied
-	 */
-	public function setFrameFromAtlas(frameName:String):Bool {
-		if (atlas == null) return false;
-		final f = atlas.getFrame(frameName);
-		if (f == null) return false;
-
-		atlasFrame = f;
-		srcX = f.x;
-		srcY = f.y;
-		srcWidth = f.w;
-		srcHeight = f.h;
-		width = f.w;
-		height = f.h;
-		useSrcRect = true;
-		frame = 0;
-		totalFrames = atlas.frames.length;
 		return true;
 	}
 
@@ -179,8 +117,6 @@ class CitroSprite extends CitroObject {
 		useSrcRect = Sprite.useSrcRect;
 		flipX = Sprite.flipX;
 		flipY = Sprite.flipY;
-		atlas = Sprite.atlas;
-		atlasFrame = Sprite.atlasFrame;
 		return true;
 	}
 
@@ -195,7 +131,9 @@ class CitroSprite extends CitroObject {
 
 		final tex:Pointer<SDL_Texture> = graphicPath != null ? G2.caches.getTexture(graphicPath, G2.onBottom()) : null;
 		if (tex == null) {
-			G2.drawRect(drawX, drawY, dw, dh, cast color, alpha, angle);
+			// Texture missing or failed to load: draw a magenta error square
+			// so the problem is visible instead of a blank white square.
+			G2.drawRect(drawX, drawY, dw, dh, loadFailed ? 0xFFFF00FF : cast color, alpha, angle);
 			return;
 		}
 
@@ -231,8 +169,7 @@ class CitroSprite extends CitroObject {
 
 	override function destroy() {
 		graphicPath = null;
-		atlas = null;
-		atlasFrame = null;
+		loadFailed = false;
 		super.destroy();
 	}
 }

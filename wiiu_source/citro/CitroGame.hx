@@ -9,7 +9,6 @@ import g2x.G2Game;
 /**
  * Wii U game loop. Maps the 3DS logical screen (400x240) onto the Wii U
  * TV/GamePad via SDL logical scaling and drives the Citro state tree.
- * Uses PNG+XML atlases flixel-style.
  */
 class CitroGame {
 	public static var _shouldQuit(get, set):Bool;

@@ -4,12 +4,15 @@ import citro.object.CitroText;
 import citro.CitroG;
 import backend.ClientPrefs;
 
-class GameFps extends CitroText {
+class GameFps extends CitroText
+{
+	public static var memoryPeak:Int = 0;
 	private var times:Array<Float> = [];
 	private var currentTime:Float = 0;
 	public var currentFPS:Int = 0;
 
-	public function new() {
+	public function new()
+	{
 		super(4, 2, "");
 		scale.x = 0.5;
 		scale.y = 0.5;
@@ -17,7 +20,16 @@ class GameFps extends CitroText {
 		color = 0xFF000000;
 	}
 
-	override public function update():Bool {
+	static function formatBytes(bytes:Int):String
+	{
+		if (bytes >= 1073741824) return Std.string(Std.int(bytes / 1073741824)) + " GiB";
+		if (bytes >= 1048576) return Std.string(Std.int(bytes / 1048576)) + " MiB";
+		if (bytes >= 1024) return Std.string(Std.int(bytes / 1024)) + " KiB";
+		return Std.string(bytes) + " B";
+	}
+
+	override public function update():Bool
+	{
 		var dt = CitroG.deltaTime > 0 ? CitroG.deltaTime : 16;
 		currentTime += dt;
 		times.push(currentTime);

@@ -12,7 +12,6 @@
 -D wiiu
 -D cafe
 -D HAXEWIIU
--D FNFLUA
 
 # SDL2 backend (video/GX2, PNG loading, audio)
 -D sdl

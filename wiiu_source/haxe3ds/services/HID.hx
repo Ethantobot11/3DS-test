@@ -84,7 +84,9 @@ class HID {
 		return (upMask & key) != 0;
 	}
 
-	public static function waitForKeyPress(key:Int, up:Bool = false):Void {}
+	public static function waitForKeyPress(key:Int, up:Bool = false):Void {
+		// not used on Wii U (the game loop owns input)
+	}
 
 	public static var circlePad(get, null):CirclePosition;
 	static function get_circlePad():CirclePosition {

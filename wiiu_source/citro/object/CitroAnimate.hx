@@ -1,9 +1,10 @@
 package citro.object;
 
+
 import sys.io.File;
 import citro.object.CitroSprite;
 import citro.object.CitroObject;
-import g2x.G2Atlas;
+import citro.object.CitroAtlas;
 import citro.CitroG;
 
 using StringTools;
@@ -20,24 +21,26 @@ typedef CitroFrame = {
 }
 
 class CitroAnimate extends CitroObject {
-
+    
     static var ceaCache:Map<String, {atlasPath:String, frames:Map<String, CitroFrame>, frameOrder:Array<String>, first:String, scale:Float}> = new Map();
 
+    /** Drops cached CEA frame data (used when leaving a song). */
     public static function clearCache():Void {
         ceaCache = new Map();
     }
-
+    
     public static var NEG_SCALE_DRAWS_LEFT:Bool = false;
-
+    
     public var flipX:Bool = false;
-
+    
     public var atlasScale:Float = 1;
-
+    
     public var drawOffX:Float = 0;
     public var drawOffY:Float = 0;
     var curFrames:Array<CitroFrame> = [];
     var timeLeft:Float = 0;
     public var frames:Map<String, CitroFrame>;
+    /** Atlas frame keys in file order, so index-based animations also work for CEA atlases. */
     public var frameOrder:Array<String> = [];
     public var atlasSprite:CitroSprite = null;
     var atlasPath:String = "";
@@ -48,14 +51,17 @@ class CitroAnimate extends CitroObject {
     public var finished:Bool = false;
     public var looped:Bool = false;
     public var antialiasing = false;
+    /** Sliced glitch rendering: 0 = off, otherwise number of horizontal bands. */
     public var sliceCount:Int = 0;
     public var sliceHeight:Float = 20;
     public var sliceJitter:Float = 5;
     public var sliceInvert:Bool = false;
     var sliceClock:Float = 0;
     public var animations:Map<String, Array<Int>>;
+    /** Animations that reference atlas frames by name instead of the t3x "frame-N" convention. */
     public var animFrameNames:Map<String, Array<String>> = new Map();
     static var warnedAnims:Map<String, Bool> = new Map();
+    /** When >= 0 the animation is pinned to this frame (used for sustain holds). */
     public var freezeAtFrame:Int = -1;
 
     public function new(?ceaFile:String, defaultAnim:String = "") {
@@ -78,6 +84,23 @@ class CitroAnimate extends CitroObject {
         finished = true;
         atlasPath = "";
 
+        final cached = ceaCache.get(ceaFile);
+        if (cached != null) {
+            atlasSprite = new CitroSprite();
+            if (!atlasSprite.loadGraphic(cached.atlasPath)) {
+                trace('[CitroAnimate] Failed to load atlas: ' + cached.atlasPath);
+                atlasSprite.destroy();
+                atlasSprite = null;
+                return;
+            }
+            atlasPath = cached.atlasPath;
+            frames = cached.frames;
+            frameOrder = cached.frameOrder;
+            atlasScale = cached.scale;
+            play(defaultAnim == "" ? cached.first : defaultAnim);
+            return;
+        }
+
         try {
             final file:String = File.getContent(ceaFile);
             var dir:String = ceaFile.substr(0, ceaFile.lastIndexOf("/"));
@@ -88,8 +111,8 @@ class CitroAnimate extends CitroObject {
                 for (line in file.split("\n")) {
                     line = line.trim();
                     if (line.startsWith("#scale=")) atlasScale = Std.parseFloat(line.substr(7));
-                    if (line == "" || line.startsWith("#")) continue;
-
+                    if (line == "" || line.startsWith("#")) continue; 
+                    
                     final row:Array<String> = line.split("?");
                     if (row.length < 10) continue;
 
@@ -108,9 +131,10 @@ class CitroAnimate extends CitroObject {
                         atlasPath = '$dir/$atlasFile';
                         atlasSprite = new CitroSprite();
                         if (!atlasSprite.loadGraphic(atlasPath)) {
+                            trace('[CitroAnimate] Failed to load atlas: ' + atlasPath);
                             atlasSprite.destroy();
                             atlasSprite = null;
-                            return;
+                            return; 
                         }
                     }
 
@@ -130,22 +154,82 @@ class CitroAnimate extends CitroObject {
             }
             play(defaultAnim);
         } catch (e:Dynamic) {
-            trace("Could not load CEA file: " + ceaFile);
+            trace("⚠️ CRITICAL: Could not load CEA file: " + ceaFile);
+            trace("️ Error: " + e);
+            trace("⚠️ Creating a magenta placeholder to prevent crash.");
+            
             atlasSprite = new CitroSprite();
             atlasSprite.makeGraphic(32, 32, 0xFFFF00FF);
             frames.set("placeholder-0", { srcX: 0, srcY: 0, srcWidth: 32, srcHeight: 32, offsetX: 0, offsetY: 0, frameWidth: 32, frameHeight: 32 });
             play("placeholder");
         }
     }
+    
+    
+    public function loadFromT3XWithAnims(t3xPath:String, frameWidth:Float, frameHeight:Float, animDefs:Map<String, Array<Int>>):Void {
+        if (atlasSprite != null) { atlasSprite.destroy(); atlasSprite = null; }
+        frames = new Map();
+        animations = new Map();
+        atlasPath = t3xPath;
+        
+        atlasSprite = new CitroSprite();
+        if (!atlasSprite.loadGraphic(t3xPath, frameWidth, frameHeight)) {
+            atlasSprite.destroy();
+            atlasSprite = null;
+            trace("ERROR: Failed to load T3X file: " + t3xPath);
+            return;
+        }
 
-    public function loadFromAtlas(atlas:G2Atlas, animPrefix:String, totalFrames:Int):Void {
+        var framesPerRow:Int = Std.int(atlasSprite.sheetWidth / frameWidth);
+        var framesPerCol:Int = Std.int(atlasSprite.sheetHeight / frameHeight);
+        var maxFrames:Int = framesPerRow * framesPerCol;     
+        
+        for (i in 0...maxFrames) {
+            final frameKey:String = 'frame-$i';
+            var frameX:Int = i % framesPerRow;
+            var frameY:Int = Std.int(i / framesPerRow);
+            
+            final srcX:Float = frameX * frameWidth;
+            final srcY:Float = frameY * frameHeight;
+            
+            frames.set(frameKey, {
+                srcX: srcX,
+                srcY: srcY,
+                srcWidth: frameWidth,
+                srcHeight: frameHeight,
+                offsetX: 0,
+                offsetY: 0,
+                frameWidth: frameWidth,
+                frameHeight: frameHeight
+            });
+        }
+        
+        for (animName => frameIndices in animDefs) {
+            animations.set(animName, frameIndices);
+        }
+        
+        for (animName in animDefs.keys()) {
+            play(animName);
+            break;
+        }
+    }
+
+    public function reloadCEA(ceaFile:String, defaultAnim:String):Void {
+        if (atlasSprite != null) { atlasSprite.destroy(); atlasSprite = null; }
+        frames = new Map();
+        animations = new Map();
+        atlasPath = "";
+        loadCEA(ceaFile, defaultAnim);
+    }
+    
+    public function loadFromAtlas(atlas:CitroAtlas, animPrefix:String, totalFrames:Int):Void {
         if (atlasSprite != null) { atlasSprite.destroy(); atlasSprite = null; }
         frames = new Map();
         animations = new Map();
         atlasPath = atlas.texturePath;
-
+        
         atlasSprite = new CitroSprite();
-        if (!atlasSprite.loadGraphic(atlas.texturePath)) {
+        if (!atlasSprite.loadGraphic(atlasPath)) {
             atlasSprite.destroy();
             atlasSprite = null;
             return;
@@ -172,10 +256,23 @@ class CitroAnimate extends CitroObject {
         animFrameNames.set(name, frameNames);
     }
 
+    public function getDrawLeft():Float {
+        if (curFrames.length == 0 || frame < 0 || frame >= curFrames.length) return x;
+        return x - curFrames[frame].offsetX * Math.abs(scale.x) - drawOffX;
+    }
+
+    public function freezeFrame(index:Int):Void {
+        freezeAtFrame = index;
+        if (curFrames.length > 0) {
+            frame = index >= 0 && index < curFrames.length ? index : curFrames.length - 1;
+        }
+    }
+
     public function play(animation:String, ?force:Bool = false):Bool {
         if (isDestroyed || atlasSprite == null) return false;
         if (!force && animation == curAnim && curFrames.length > 0 && !finished) return true;
 
+        
         var list:Array<CitroFrame> = [];
         if (animFrameNames.exists(animation)) {
             for (frameName in animFrameNames[animation]) {
@@ -197,7 +294,10 @@ class CitroAnimate extends CitroObject {
         }
 
         if (list.length == 0) {
-            trace("WARNING: Animation '" + animation + "' not found!");
+            if (!warnedAnims.exists(animation)) {
+                warnedAnims.set(animation, true);
+                trace("WARNING: Animation '" + animation + "' not found!");
+            }
             return false;
         }
 
@@ -217,8 +317,8 @@ class CitroAnimate extends CitroObject {
     override function update():Bool {
         if (isDestroyed || atlasSprite == null) return false;
         if (!visible || alpha <= 0) return false;
-        if (scale == null) return false;
-        super.update();
+        if (scale == null) return false; 
+        super.update(); 
 
         if (freezeAtFrame >= 0) {
             frame = freezeAtFrame < curFrames.length ? freezeAtFrame : curFrames.length - 1;
@@ -237,6 +337,8 @@ class CitroAnimate extends CitroObject {
 
         final frm = (frame >= 0 && frame < curFrames.length) ? curFrames[frame] : null;
         if (frm == null) return false;
+
+        sliceClock += CitroG.deltaTime / 1000.0;
 
         width = frm.frameWidth;
         height = frm.frameHeight;
@@ -259,6 +361,8 @@ class CitroAnimate extends CitroObject {
         atlasSprite.angle = angle;
 
         if (sliceCount > 0 && sliceHeight > 0) {
+            // Draw the frame as offset horizontal bands. Bands are relative to
+            // the frame's own source rect, so they can never hide the sprite.
             var drawn:Bool = false;
             for (s in 0...sliceCount) {
                 var top:Float = frm.srcY + s * sliceHeight;
@@ -266,11 +370,22 @@ class CitroAnimate extends CitroObject {
                 var bandH:Float = Math.min(sliceHeight, frm.srcY + frm.srcHeight - top);
                 if (bandH <= 0) continue;
 
-                atlasSprite.x = baseX;
+                var seed:Float = sliceClock * 13.0 + s * 7.3;
+                var offX:Float = Math.sin(seed * 9.1) * sliceJitter + Math.sin(seed * 3.7) * sliceJitter * 0.5;
+                if (Math.sin(seed * 17.0) > 0.85) offX += Math.sin(seed * 53.0) * sliceJitter * 2;
+
+                atlasSprite.x = baseX + offX;
                 atlasSprite.y = baseY + (top - frm.srcY) * sy;
-                atlasSprite.tintMode = tintMode;
-                atlasSprite.color = color;
-                atlasSprite.tintStrength = tintStrength;
+
+                if (sliceInvert && ((s + Std.int(sliceClock * 8)) % 3) == 0) {
+                    atlasSprite.tintMode = 6;
+                    atlasSprite.color = cast 0xFF000000;
+                    atlasSprite.tintStrength = 1;
+                } else {
+                    atlasSprite.tintMode = tintMode;
+                    atlasSprite.color = color;
+                    atlasSprite.tintStrength = tintStrength;
+                }
                 atlasSprite.setSourceRect(frm.srcX, top, frm.srcWidth, bandH);
                 if (atlasSprite.update()) drawn = true;
             }

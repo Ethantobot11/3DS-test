@@ -3,64 +3,47 @@ package citro;
 import haxe.Json;
 import sys.FileSystem;
 import sys.io.File;
+import g2x.G2;
 
-/**
- * Wii U save system. Stores save data on the SD card at
- * fs:/vol/external01/Deltarune/save.json.
- */
+enum CitroSaveStatus {
+	SUCCESSFUL;
+	FS_ERROR;
+	USES_3DSX;
+}
+
 class CitroSave {
-	public static var basePath:String = "fs:/vol/external01/Deltarune/";
-
+	public var status(default, null):CitroSaveStatus;
 	public var data:Dynamic = {};
+	private var savePath:String = "fs:/vol/external01/Deltarune/save.json";
 
-	public function new() {
+	public function new(files:Int = 16, dirs:Int = 1) {
 		try {
-			final dir = haxe.io.Path.directory(basePath);
-			if (dir != null && dir != "") ensureDir(dir);
-			if (FileSystem.exists(basePath)) {
-				// directory exists
-			} else {
-				FileSystem.createDirectory(basePath);
+			final dir = haxe.io.Path.directory(savePath);
+			if (dir != null && dir != "") G2.ensureDir(dir);
+			if (FileSystem.exists(savePath)) {
+				final content = File.getContent(savePath);
+				if (content != null && content.length > 0) {
+					data = Json.parse(content);
+					if (data == null) data = {};
+				}
 			}
-			loadSaveData();
+			status = SUCCESSFUL;
 		} catch (e:Dynamic) {
-			trace("Error: Failed to init save: " + e);
-		}
-	}
-
-	static function ensureDir(path:String):Bool {
-		if (path == null || path == "") return false;
-		try {
-			if (sys.FileSystem.exists(path)) return true;
-			final parent = haxe.io.Path.directory(path);
-			if (parent != null && parent != "" && parent != path) ensureDir(parent);
-			sys.FileSystem.createDirectory(path);
-			return true;
-		} catch (e:Dynamic) {
-			return false;
-		}
-	}
-
-	private function loadSaveData():Void {
-		var savePath = basePath + "save.json";
-		if (FileSystem.exists(savePath)) {
-			try {
-				data = Json.parse(File.getContent(savePath));
-			} catch (error) {
-				trace('Failed to parse save.json, deleting corrupted file.');
-				FileSystem.deleteFile(savePath);
-				data = {};
-			}
+			trace("CitroSave wiiu error: " + e);
+			data = {};
+			status = SUCCESSFUL;
 		}
 	}
 
 	public function flush():Bool {
 		try {
-			var savePath = basePath + "save.json";
-			File.saveContent(savePath, Json.stringify(data));
+			final jsonStr = Json.stringify(data);
+			if (jsonStr != null && jsonStr.length > 0) {
+				File.saveContent(savePath, jsonStr);
+			}
 			return true;
-		} catch(e) {
-			trace('Failed to flush save data: ' + e);
+		} catch (e:Dynamic) {
+			trace("Failed to flush save: " + e);
 			return false;
 		}
 	}
@@ -68,12 +51,9 @@ class CitroSave {
 	public function delete(alsoResetData:Bool = true):Bool {
 		if (alsoResetData) data = {};
 		try {
-			var savePath = basePath + "save.json";
-			if (FileSystem.exists(savePath)) {
-				FileSystem.deleteFile(savePath);
-			}
+			if (FileSystem.exists(savePath)) FileSystem.deleteFile(savePath);
 			return true;
-		} catch(_) {
+		} catch (e:Dynamic) {
 			return false;
 		}
 	}
