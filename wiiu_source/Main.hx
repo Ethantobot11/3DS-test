@@ -4,8 +4,8 @@ import citro.CitroGame;
 import citro.CitroG;
 import backend.ClientPrefs;
 import backend.CrashHandler;
-import states.ThreeDSMainMenuState;
-import states.LoadingState;
+import ThreeDSMainMenuState;
+import LoadingState;
 
 class Main {
 	public static function main():Void {
