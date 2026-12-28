@@ -110,7 +110,9 @@ class CrashHandler {
                 CitroG.switchState(menuState);
             } catch (switchErr:Dynamic) {
                 appendGeneralLog("Critical Error: Failed to switch back to menu state: " + switchErr);
+                #if !wiiu
                 Sys.exit(1);
+                #end
             }
         }
     }
