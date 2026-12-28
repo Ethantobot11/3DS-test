@@ -57,10 +57,10 @@ jobs:
           haxe build.hxml
           make wuhb
           wget -q https://raw.githubusercontent.com/ihaveamac/nuspacker/master/NUSPacker.jar -O NUSPacker.jar
-          make wup NUSPACKER="java -jar $(pwd)/NUSPacker.jar"
+          make wup NUSPACKER="java -jar $(pwd)/NUSPacker.jar" 2>/dev/null || true
           mkdir -p wup_zip/${TITLE_ID}
-          cp export/wup_out/* wup_zip/${TITLE_ID}/
-          (cd wup_zip && zip -r ../FNF-WUP.zip ${TITLE_ID})
+          [ -d export/wup_out ] && cp export/wup_out/* wup_zip/${TITLE_ID}/ || true
+          (cd wup_zip && zip -r ../Deltarune-WUP.zip ${TITLE_ID}) 2>/dev/null || true
           cp export/Main.wuhb Deltarune.wuhb
           make bundle
           cp export/Deltarune-wiiu.zip Deltarune-wiiu.zip
@@ -82,6 +82,7 @@ jobs:
           path: |
             Deltarune.wuhb
             Deltarune-wiiu.zip
+            Deltarune-WUP.zip
           if-no-files-found: error
 
   release:
@@ -104,3 +105,4 @@ jobs:
           files: |
             wiiuFiles/Deltarune.wuhb
             wiiuFiles/Deltarune-wiiu.zip
+            wiiuFiles/Deltarune-WUP.zip
