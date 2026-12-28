@@ -1,0 +1,5 @@
+APP_NAME   := Deltarune
+APP_SHORT  := DR
+APP_AUTHOR := Ethantobot
+TITLE_ID   := 0005000014F4E001
+COMMON_KEY := d7b00402659ba2abd2cb0db27fa2b656
