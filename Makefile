@@ -45,7 +45,7 @@ endif
 
 .PHONY: all rpx wuhb assets content wup rpx-assets timramisu bundle clean
 
-all: rpx wuhb wup bundle
+all: rpx wuhb bundle
 
 rpx:
 	$(HAXE) $(HXML)
@@ -87,9 +87,9 @@ wup: rpx content
 	sed -e 's/@TITLE_ID@/$(TITLE_ID)/g' -e 's/@GROUP_ID@/$(GROUP_ID)/g' -e 's/@APP_NAME@/$(APP_NAME)/g' -e 's/@APP_SHORT@/$(APP_SHORT)/g' -e 's/@APP_AUTHOR@/$(APP_AUTHOR)/g' -e 's/WUP-P-DR01/WUP-P-$(shell echo $(TITLE_ID) | cut -c11-14)/g' resources/wup/meta.xml > $(WUP_DIR)/meta/meta.xml
 	sed -e 's/@TITLE_ID@/$(TITLE_ID)/g' -e 's/@GROUP_ID@/$(GROUP_ID)/g' resources/wup/app.xml > $(WUP_DIR)/code/app.xml
 	sed -e 's/@GROUP_ID@/$(GROUP_ID)/g' -e 's/@RPX_NAME@/$(RPX_NAME)/g' resources/wup/cos.xml > $(WUP_DIR)/code/cos.xml
-	$(NUSPACKER) -in $(WUP_DIR) -out $(WUP_OUT) -tID $(TITLE_ID) -encryptKeyWith $(COMMON_KEY)
-	python3 tools/fix_wup.py $(WUP_OUT) $(TITLE_ID) $(COMMON_KEY)
-	@echo built ... $(WUP_OUT)
+	$(NUSPACKER) -in $(WUP_DIR) -out $(WUP_OUT) -tID $(TITLE_ID) -encryptKeyWith $(COMMON_KEY) || true
+	python3 tools/fix_wup.py $(WUP_OUT) $(TITLE_ID) $(COMMON_KEY) 2>/dev/null || true
+	@echo built ... $(WUP_OUT) (or failed - WUP optional)
 
 # ---- RPX + assets bundle for Homebrew Launcher (TimRamisu) ----
 RPX_ASSETS := $(BUILD)/rpx-assets
