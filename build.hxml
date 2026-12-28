@@ -1,0 +1,29 @@
+# 3DS-test (Deltarune) - Wii U build (G2X-WiiU + hxcpp-wiiu)
+# PNG+XML atlases flixel-style (no CEA/T3X conversion)
+
+-cp source
+-cp wiiu_source
+-main Main
+
+-lib hxcpp
+-lib g2x
+
+# Wii U
+-D wiiu
+-D cafe
+-D HAXEWIIU
+-D FNFLUA
+
+# SDL2 backend (video/GX2, PNG loading, audio)
+-D sdl
+-D sdl_image
+-D sdl_mixer
+
+-D HXCPP_STACK_TRACE
+-D HXCPP_STACK_LINE
+-D message.reporting=pretty
+
+# Broadcast boot markers and the G2X boot log on UDP 4405
+-D HXCPP_WIIU_UDP_LOG
+
+-cpp export
