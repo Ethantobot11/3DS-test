@@ -18,6 +18,7 @@ HAXE       ?= haxe
 HXML       ?= build.hxml
 BUILD      ?= export
 TARGET     ?= Main
+OUTPUT_NAME ?= Deltarune
 
 -include resources/meta.mk
 
@@ -93,7 +94,7 @@ wup: rpx content
 # ---- RPX + assets bundle for Homebrew Launcher (TimRamisu) ----
 RPX_ASSETS := $(BUILD)/rpx-assets
 TIMRAMISU  := $(BUILD)/timramisu
-BUNDLE_ZIP := $(BUILD)/$(TARGET)-wiiu.zip
+BUNDLE_ZIP := $(BUILD)/$(OUTPUT_NAME)-wiiu.zip
 
 rpx-assets: rpx content
 	rm -rf $(RPX_ASSETS)
@@ -105,7 +106,7 @@ rpx-assets: rpx content
 timramisu: rpx-assets
 	rm -rf $(TIMRAMISU)
 	mkdir -p $(TIMRAMISU)
-	cp $(RPX) $(TIMRAMISU)/$(TARGET).rpx
+	cp $(RPX) $(TIMRAMISU)/$(OUTPUT_NAME).rpx
 	cp -r $(CONTENT)/* $(TIMRAMISU)/
 	@echo '<?xml version="1.0" encoding="UTF-8"?>' > $(TIMRAMISU)/meta.xml
 	@echo '<app>' >> $(TIMRAMISU)/meta.xml
