@@ -130,8 +130,8 @@ timramisu: rpx-assets
 
 bundle: timramisu
 	rm -f $(BUNDLE_ZIP)
-	cd $(TIMRAMISU) && zip -r ../$(TARGET)-wiiu.zip . 2>/dev/null; \
-	if [ ! -f ../$(TARGET)-wiiu.zip ]; then cd $(TIMRAMISU) && zip -r ../$(TARGET)-wiiu.zip *; fi
+	cd $(TIMRAMISU) && zip -r ../$(OUTPUT_NAME)-wiiu.zip . 2>/dev/null; \
+	if [ ! -f ../$(OUTPUT_NAME)-wiiu.zip ]; then cd $(TIMRAMISU) && zip -r ../$(OUTPUT_NAME)-wiiu.zip *; fi
 	@echo built ... $(BUNDLE_ZIP)
 
 clean:
